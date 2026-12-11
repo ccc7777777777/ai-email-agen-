@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+*.sqlite3
+*.log
+client_secret*.json
+email_assistant/oauth_config.json
+node_modules/
+.wrangler/
+.wrangler-dist/
+.dev.vars
+.DS_Store
+npm-debug.log*
+node_modules

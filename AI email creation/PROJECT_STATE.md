@@ -3,7 +3,13 @@
 ## Status
 Gmail is securely configured and live-tested. Inbox retrieval, local AI summaries, reply generation, and the mandatory human-confirmation send gate are working. No test email was sent.
 
+Cloudflare Worker compatibility was added on 2026-12-11. The original deployment failed because the repository had no Wrangler configuration, Worker entrypoint, package manifest, or configured static-assets directory. `wrangler deploy --dry-run` now succeeds and detects the Worker, static UI, SQLite Durable Object, and Workers AI bindings.
+
 ## Completed
+- Milestone 9 (2026-12-11): Connected the local workspace to GitHub repository `ccc7777777777/ai-email-agen-` without rewriting its `main` history. Confirmed Cloudflare build `ff7d6028` failed with `Could not detect a directory containing static files`.
+- Added root `package.json`, pinned Wrangler, `wrangler.jsonc`, and `src/worker.js`. The hosted runtime serves the existing UI, supports Gmail OAuth PKCE, encrypts OAuth tokens with AES-GCM, stores each session in a free SQLite Durable Object, synchronizes the newest 25 Gmail messages, uses Workers AI with deterministic fallbacks, and preserves the explicit send-confirmation gate.
+- Kept all desktop Python functionality unchanged, including Gmail/Outlook adapters, OS-keyring credentials, SQLite cache, and local Ollama.
+- Local verification: `node --check src/worker.js` passed; Wrangler dry-run produced an 18.33 KiB upload and recognized all bindings; npm audit found 0 vulnerabilities. Eighteen Python tests passed; the sole remaining test was blocked only because this execution sandbox forbids loopback socket binding.
 - Milestone 1 (2026-12-11): Located the supplied Google OAuth JSON in `~/Downloads` and verified it is a valid installed/Desktop client with the expected Google authorization/token endpoints and a compatible loopback redirect, without exposing its values.
 - Added local launch-time loading of the Gmail public client ID from the supplied Desktop OAuth file; the client secret is neither copied nor used. Added credential/config filename exclusions to `.gitignore`.
 - Milestone 2 (2026-12-11): Removed the verified duplicate OAuth JSON from the project, restricted the original file to owner-only access (`0600`), and verified the application resolves the Gmail client ID from it without persisting or displaying credential values.
@@ -24,14 +30,20 @@ Gmail is securely configured and live-tested. Inbox retrieval, local AI summarie
 - Verified setup, Python syntax, all 17 automated tests, dependency consistency, local health/accounts/UI routes, and created a source distribution ZIP.
 
 ## Remaining
+- Push the Worker commit and let Cloudflare rebuild `main`.
+- Configure Google Web OAuth and encrypted Worker secrets as documented in the repository root `README.md`; no secret belongs in Git, Cloudflare build variables, or `.dev.vars` committed to source control.
+- Verify hosted Gmail connect, inbox sync, analysis, draft, and a user-confirmed send after secrets and redirect URI are configured.
 - Actual sending remains a human-only action: select an email, review/edit the draft, click **Review & send**, and personally approve the confirmation dialog.
 - Outlook and Windows installation were not part of this Gmail test.
 
 ## Blockers and boundaries
 - None for Gmail retrieval or local AI features.
+- Hosted Outlook is intentionally unavailable; Outlook and local Ollama remain in the desktop app because the Worker cannot access an OS credential store or a user's loopback Ollama service.
+- Cloudflare Workers AI is used only within its free allocation; deterministic analysis/reply fallbacks preserve operation when AI is unavailable.
 - The Google Desktop client secret is loaded only in memory from the owner-only JSON because Google requires it during token exchange; it is not treated as a remotely secure secret and is never committed or persisted by the app.
 
 ## Exact next steps
-1. Refresh the browser to display the synchronized inbox.
-2. Use summaries and draft replies normally.
-3. Send only after personally reviewing the recipient, subject, and reply in the final confirmation dialog.
+1. Confirm the GitHub `main` deployment succeeds with `npx wrangler deploy` from repository root.
+2. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, and recommended `ALLOWED_EMAIL` using `npx wrangler secret put`.
+3. In Google Cloud, use a Web application OAuth client and add the deployed `/oauth/callback` URL exactly.
+4. Connect Gmail, refresh the inbox, test analysis/draft, and send only after personally reviewing the final confirmation.
