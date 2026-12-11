@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local Email Assistant</title>
+  <style>
+    :root{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#202936;background:#f4f6f9}
+    *{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}
+    button{border:0;border-radius:8px;padding:9px 14px;background:#225bb5;color:white;cursor:pointer}
+    button.secondary{background:#e8edf5;color:#26364b}button.danger{background:#a83232}
+    button:disabled{opacity:.55;cursor:default}header{background:white;border-bottom:1px solid #e1e6ed;padding:16px 4vw;display:flex;align-items:center;justify-content:space-between}
+    h1{font-size:20px;margin:0}h2{font-size:17px;margin:0 0 12px}h3{font-size:16px;margin:0}
+    main{max-width:1450px;margin:22px auto;padding:0 20px;display:grid;grid-template-columns:310px minmax(330px,1fr) minmax(340px,1.05fr);gap:16px}
+    section,.panel{background:white;border:1px solid #e2e7ee;border-radius:12px;padding:16px;min-width:0}
+    .sidebar{grid-row:span 2}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+    .account{padding:10px 0;border-bottom:1px solid #edf0f4;display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .account small,.muted{color:#69778a}.account button{padding:5px 8px;font-size:12px}
+    label{display:block;font-weight:600;margin:12px 0 5px}input,select,textarea{width:100%;border:1px solid #ccd5e1;border-radius:8px;padding:9px;background:white}
+    .settings{margin-top:20px;border-top:1px solid #e7ebf0;padding-top:16px}.settings summary{cursor:pointer;font-weight:650}
+    .small{font-size:12px;color:#66758a}.message-list{max-height:calc(100vh - 185px);overflow:auto}
+    .mail{display:block;width:100%;text-align:left;background:white;color:#26364b;border:0;border-bottom:1px solid #edf0f4;border-radius:0;padding:13px 8px}
+    .mail:hover,.mail.selected{background:#f1f5fb}.mail.unread .sender,.mail.unread .subject{font-weight:700}
+    .sender,.subject,.snippet{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sender{font-size:13px}.subject{margin:3px 0}.snippet{font-size:12px;color:#647286}
+    .badge{display:inline-block;background:#e8edf5;border-radius:20px;padding:1px 7px;font-size:11px;margin:3px 3px 0 0}
+    .badge.high{background:#ffe5e2;color:#8f211b}.badge.action{background:#fff0c2;color:#694d00}
+    .detail{min-height:290px}.body{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#f8f9fb;border-radius:8px;padding:12px;font:14px/1.5 inherit}
+    .analysis{background:#f4f7fb;padding:12px;border-radius:8px;margin:12px 0}.analysis p{margin:5px 0}.reply{min-height:150px;resize:vertical}
+    .notice{position:fixed;right:20px;bottom:20px;padding:12px 16px;border-radius:9px;background:#27364a;color:white;display:none;max-width:420px;z-index:5}
+    .empty{color:#758195;text-align:center;padding:35px 12px}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+    @media(max-width:1050px){main{grid-template-columns:280px 1fr}.sidebar{grid-row:span 2}.detail-panel{grid-column:2}}
+    @media(max-width:700px){main{display:flex;flex-direction:column;padding:0 10px}.sidebar{order:0}.list-panel{order:1}.detail-panel{order:2}.message-list{max-height:480px}header{padding:14px}}
+  </style>
+</head>
+<body>
+<header>
+  <h1>Local Email Assistant</h1>
+  <span id="status" class="muted">Starting…</span>
+</header>
+<main>
+  <section class="sidebar">
+    <h2>Your accounts</h2>
+    <div id="accounts"><p class="empty">No accounts connected yet.</p></div>
+    <div class="toolbar" style="margin-top:12px">
+      <button id="gmailConnect">Connect Gmail</button><button id="outlookConnect" class="secondary">Connect Outlook</button>
+    </div>
+    <p class="small">Email is retrieved directly from your provider and stored on this device. AI features use Ollama on your computer.</p>
+    <details class="settings">
+      <summary>Setup &amp; AI settings</summary>
+      <label for="model">Ollama model</label>
+      <input id="model" value="qwen2.5:3b" autocomplete="off">
+      <p class="small">Ollama runs locally; default model: qwen2.5:3b. Google and Microsoft sign-in are configured by the app developer.</p>
+      <button id="saveSettings" class="secondary">Save settings</button>
+    </details>
+  </section>
+  <section class="list-panel">
+    <div class="toolbar">
+      <h2 style="margin:0;flex:1">Inbox</h2>
+      <select id="accountFilter" aria-label="Filter inbox by account"><option value="">All accounts</option></select>
+      <button id="refresh" class="secondary">Refresh</button>
+    </div>
+    <div id="messages" class="message-list"><p class="empty">Connect an account to see your inbox.</p></div>
+  </section>
+  <section class="detail-panel">
+    <h2>Email details</h2>
+    <div id="detail" class="detail"><p class="empty">Choose an email to review its content and available actions.</p></div>
+  </section>
+  <section class="detail-panel">
+    <h2>AI &amp; reply</h2>
+    <div id="analysis" class="muted">Select an email and analyze it to see a concise summary, actions, and deadlines.</div>
+    <div class="toolbar" style="margin-top:12px">
+      <button id="analyze" disabled>Summarize &amp; find actions</button>
+      <button id="generate" class="secondary" disabled>Draft a reply</button>
+    </div>
+    <label for="reply">Review and edit your reply</label>
+    <textarea id="reply" class="reply" placeholder="Generate a reply or write your own…"></textarea>
+    <div class="toolbar" style="margin-top:10px"><button id="send" disabled>Review &amp; send</button></div>
+    <p class="small">Nothing is sent unless you explicitly confirm in the next step.</p>
+  </section>
+  <section class="detail-panel">
+    <h2>Local AI usage</h2>
+    <p id="metrics" class="muted">No AI calls yet.</p>
+    <p class="small">Summaries and reply drafts are cached until the email changes. Email content is treated as untrusted text.</p>
+  </section>
+</main>
+<div id="notice" class="notice" role="status"></div>
+<script>
+const APP_TOKEN="__APP_TOKEN__";
+let accounts=[], messages=[], selected=null, oauthWindow=null;
+const $=id=>document.getElementById(id);
+function notify(text){const n=$("notice");n.textContent=text;n.style.display="block";clearTimeout(notify.timer);notify.timer=setTimeout(()=>n.style.display="none",5000)}
+async function api(path,body){
+  const options=body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json","X-App-Token":APP_TOKEN},body:JSON.stringify(body)};
+  const response=await fetch(path,options);let result;
+  try{result=await response.json()}catch{throw new Error(`Unexpected server response (${response.status}).`)}
+  if(!response.ok)throw new Error(result.error||`Request failed (${response.status}).`);
+  return result;
+}
+function setStatus(text){$("status").textContent=text}
+function dateLabel(value){
+  const d=typeof value==="string"&&/^\d{13}$/.test(value)?new Date(Number(value)):new Date(value);
+  return Number.isNaN(d.getTime())?"":d.toLocaleString(undefined,{dateStyle:"short",timeStyle:"short"});
+}
+async function load(){
+  try{
+    const [a,c]=await Promise.all([api("/api/accounts"),api("/api/config")]);
+    accounts=a.accounts;$("model").value=c.model;
+    $("metrics").textContent=`${c.metrics.calls} local AI calls · about ${c.metrics.tokens.toLocaleString()} estimated tokens`;
+    renderAccounts();await loadMessages();setStatus("Private · running on this device");
+  }catch(e){setStatus("Could not load local app");notify(e.message)}
+}
+function renderAccounts(){
+  const root=$("accounts"),filter=$("accountFilter"),current=filter.value;
+  root.replaceChildren();filter.replaceChildren(new Option("All accounts",""));
+  if(!accounts.length)root.innerHTML='<p class="empty">No accounts connected yet.</p>';
+  for(const a of accounts){
+    const item=document.createElement("div");item.className="account";
+    const name=document.createElement("span");name.textContent=`${a.email} · ${a.provider}`;item.append(name);
+    const remove=document.createElement("button");remove.className="danger";remove.textContent="Remove";remove.onclick=()=>removeAccount(a);item.append(remove);root.append(item);
+    filter.add(new Option(a.email,a.id));
+  }
+  filter.value=[...filter.options].some(o=>o.value===current)?current:"";
+}
+async function loadMessages(){
+  const result=await api("/api/messages"+($("accountFilter").value?`?account=${encodeURIComponent($("accountFilter").value)}`:""));
+  messages=result.messages;renderMessages();
+}
+function renderMessages(){
+  const root=$("messages");root.replaceChildren();
+  if(!messages.length){const p=document.createElement("p");p.className="empty";p.textContent=accounts.length?"Inbox is empty. Select Refresh to synchronize.":"Connect an account to see your inbox.";root.append(p);return}
+  for(const m of messages){
+    const b=document.createElement("button");b.className=`mail${m.unread?" unread":""}${selected&&selected.id===m.id&&selected.account_id===m.account_id?" selected":""}`;
+    const sender=document.createElement("span");sender.className="sender";sender.textContent=`${m.sender} · ${m.account_email}`;
+    const subject=document.createElement("span");subject.className="subject";subject.textContent=m.subject||"(no subject)";
+    const snippet=document.createElement("span");snippet.className="snippet";snippet.textContent=(m.body||"").slice(0,160);
+    b.append(sender,subject,snippet);
+    const tags=document.createElement("span");
+    const add=(text,cls="badge")=>{const x=document.createElement("span");x.className=cls;x.textContent=text;tags.append(x)};
+    if(m.unread)add("Unread");if(m.important)add("Important","badge high");
+    if(m.rule_flags.actionable)add("Action","badge action");
+    add(m.rule_flags.priority+" priority",m.rule_flags.priority==="high"?"badge high":"badge");
+    b.append(tags);b.onclick=()=>selectMessage(m);root.append(b);
+  }
+}
+function selectMessage(m){
+  selected=m;$("analyze").disabled=false;$("generate").disabled=false;$("send").disabled=false;
+  const root=$("detail");root.replaceChildren();
+  const title=document.createElement("h3");title.textContent=m.subject||"(no subject)";
+  const meta=document.createElement("p");meta.className="muted";meta.textContent=`From ${m.sender} · ${dateLabel(m.received_at)} · ${m.account_email}`;
+  const body=document.createElement("div");body.className="body";body.textContent=m.body||"(No readable message text.)";
+  root.append(title,meta,body);$("reply").value="";
+  $("analysis").replaceChildren();
+  const summary=document.createElement("p");summary.textContent=m.analysis?.summary||"Select “Summarize & find actions” to analyze this message.";$("analysis").append(summary);
+  if(m.analysis?.reply)$("reply").value=m.analysis.reply;
+  if(m.analysis?.actions?.length){const p=document.createElement("p");p.textContent="Actions: "+m.analysis.actions.join(" · ");$("analysis").appendChild(p)}
+  if(m.analysis?.deadline){const p=document.createElement("p");p.textContent="Deadline: "+m.analysis.deadline;$("analysis").appendChild(p)}
+  if(m.analysis?.priority){const p=document.createElement("p");p.textContent="Priority: "+m.analysis.priority;$("analysis").appendChild(p)}
+  renderMessages();
+}
+async function connect(provider){
+  try{
+    await api("/api/config",{model:$("model").value});
+    const result=await api("/api/connect",{provider});
+    oauthWindow=window.open(result.url,"email-oauth","width=620,height=760");
+    if(!oauthWindow)window.location.assign(result.url);
+    else notify("Finish sign-in in the new window.");
+  }catch(e){notify(e.message)}
+}
+async function syncAll(){
+  if(!accounts.length){notify("Connect an email account first.");return}
+  setStatus("Synchronizing inbox…");$("refresh").disabled=true;
+  try{
+    const results=await Promise.all(accounts.map(a=>api("/api/sync",{account_id:a.id})));
+    await loadMessages();setStatus("Inbox synchronized");notify(`Inbox updated (${results.reduce((n,x)=>n+x.count,0)} messages checked).`);
+  }catch(e){setStatus("Sync failed");notify(e.message)}
+  finally{$("refresh").disabled=false}
+}
+async function removeAccount(a){
+  if(!confirm(`Remove ${a.email} and delete its saved local email data?`))return;
+  try{await api("/api/remove-account",{account_id:a.id});selected=null;await load();notify("Account and local cached messages removed.");}
+  catch(e){notify(e.message)}
+}
+$("gmailConnect").onclick=()=>connect("gmail");$("outlookConnect").onclick=()=>connect("outlook");
+$("refresh").onclick=syncAll;$("accountFilter").onchange=loadMessages;
+$("saveSettings").onclick=async()=>{try{await api("/api/config",{model:$("model").value});notify("Settings saved.");}catch(e){notify(e.message)}};
+$("analyze").onclick=async()=>{
+  if(!selected||$("analyze").disabled)return;
+  const target={account_id:selected.account_id,message_id:selected.id};
+  const button=$("analyze"),oldLabel=button.textContent;button.disabled=true;button.textContent="Analyzing…";setStatus("Analyzing locally…");
+  try{const r=await api("/api/analyze",target);await loadMessages();const fresh=messages.find(m=>m.account_id===target.account_id&&m.id===target.message_id);if(fresh){fresh.analysis=r.analysis;selectMessage(fresh)}setStatus("Analysis complete");notify("Summary and actions are ready.");}
+  catch(e){setStatus("Analysis unavailable");notify(e.message)}
+  finally{button.disabled=!selected;button.textContent=oldLabel}
+};
+$("generate").onclick=async()=>{
+  if(!selected||$("generate").disabled)return;const button=$("generate"),oldLabel=button.textContent;button.disabled=true;button.textContent="Drafting…";setStatus("Drafting locally…");
+  try{const r=await api("/api/reply",{account_id:selected.account_id,message_id:selected.id});$("reply").value=r.reply;setStatus("Draft ready · review before sending");}
+  catch(e){setStatus("Draft unavailable");notify(e.message)}
+  finally{button.disabled=!selected;button.textContent=oldLabel}
+};
+$("send").onclick=async()=>{
+  if(!selected)return;const reply=$("reply").value.trim();if(!reply){notify("Write or generate a reply first.");return}
+  const recipient=selected.sender;const subject=selected.subject||"(no subject)";
+  if(!confirm(`Send this edited reply to ${recipient}?\n\nSubject: Re: ${subject}\n\nReview the text in the draft box before confirming.`))return;
+  try{await api("/api/send",{account_id:selected.account_id,message_id:selected.id,reply,confirm:true});notify("Reply sent.");$("reply").value="";setStatus("Reply sent");}
+  catch(e){notify(e.message)}
+};
+window.addEventListener("message",event=>{
+  const localhostOrigin=location.origin.replace("127.0.0.1","localhost");
+  if(event.source===oauthWindow&&(event.origin===location.origin||event.origin===localhostOrigin)&&event.data?.connected){
+    oauthWindow=null;notify("Email account connected.");load().then(syncAll);
+  }
+});
+load();
+</script>
+</body>
+</html>
