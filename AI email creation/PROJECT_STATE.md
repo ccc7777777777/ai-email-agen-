@@ -3,7 +3,7 @@
 ## Status
 Gmail is securely configured and live-tested. Inbox retrieval, local AI summaries, reply generation, and the mandatory human-confirmation send gate are working. No test email was sent.
 
-Cloudflare Worker compatibility was added on 2026-12-11. The original deployment failed because the repository had no Wrangler configuration, Worker entrypoint, package manifest, or configured static-assets directory. `wrangler deploy --dry-run` now succeeds and detects the Worker, static UI, SQLite Durable Object, and Workers AI bindings.
+Cloudflare Worker compatibility was added and deployed on 2026-12-11. The original deployment failed because the repository had no Wrangler configuration, Worker entrypoint, package manifest, or configured static-assets directory. `wrangler deploy --dry-run` succeeds and detects the Worker, static UI, SQLite Durable Object, and Workers AI bindings. GitHub `main` commit `d2f9168` triggered Cloudflare build `53d93275`; the live health endpoint at `https://ai-email-agen.tangruirui7.workers.dev/api/health` returned HTTP 200 with Worker version `2.0-worker`.
 
 ## Completed
 - Milestone 9 (2026-12-11): Connected the local workspace to GitHub repository `ccc7777777777/ai-email-agen-` without rewriting its `main` history. Confirmed Cloudflare build `ff7d6028` failed with `Could not detect a directory containing static files`.
@@ -30,7 +30,7 @@ Cloudflare Worker compatibility was added on 2026-12-11. The original deployment
 - Verified setup, Python syntax, all 17 automated tests, dependency consistency, local health/accounts/UI routes, and created a source distribution ZIP.
 
 ## Remaining
-- Push the Worker commit and let Cloudflare rebuild `main`.
+- GitHub push and Cloudflare deployment are complete.
 - Configure Google Web OAuth and encrypted Worker secrets as documented in the repository root `README.md`; no secret belongs in Git, Cloudflare build variables, or `.dev.vars` committed to source control.
 - Verify hosted Gmail connect, inbox sync, analysis, draft, and a user-confirmed send after secrets and redirect URI are configured.
 - Actual sending remains a human-only action: select an email, review/edit the draft, click **Review & send**, and personally approve the confirmation dialog.
@@ -43,7 +43,6 @@ Cloudflare Worker compatibility was added on 2026-12-11. The original deployment
 - The Google Desktop client secret is loaded only in memory from the owner-only JSON because Google requires it during token exchange; it is not treated as a remotely secure secret and is never committed or persisted by the app.
 
 ## Exact next steps
-1. Confirm the GitHub `main` deployment succeeds with `npx wrangler deploy` from repository root.
-2. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, and recommended `ALLOWED_EMAIL` using `npx wrangler secret put`.
-3. In Google Cloud, use a Web application OAuth client and add the deployed `/oauth/callback` URL exactly.
-4. Connect Gmail, refresh the inbox, test analysis/draft, and send only after personally reviewing the final confirmation.
+1. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`, and recommended `ALLOWED_EMAIL` using `npx wrangler secret put`.
+2. In Google Cloud, use a Web application OAuth client and add `https://ai-email-agen.tangruirui7.workers.dev/oauth/callback` exactly.
+3. Connect Gmail, refresh the inbox, test analysis/draft, and send only after personally reviewing the final confirmation.
